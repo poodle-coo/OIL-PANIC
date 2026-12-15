@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>OIL PANIC - LCD GAME</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #1a1817;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Courier New', Courier, monospace;
+    overflow: hidden;
+  }
+
+  /* ゲーム機本体 */
+  .console {
+    width: 100%;
+    max-width: 430px;
+    height: 100%;
+    max-height: 780px;
+    background: linear-gradient(145deg, #d8ceb8, #bfb399);
+    border: 4px solid #3a3226;
+    border-radius: 22px;
+    padding: 12px 14px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.7), inset 0 2px 4px rgba(255,255,255,0.6);
+    position: relative;
+  }
+
+  /* 上部ロゴ＆システムボタン */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 4px 6px;
+  }
+  .brand-title {
+    background: #8b1e1e;
+    color: #f5ebd6;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 2px solid #4a1010;
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.3);
+  }
+  .brand-title .sub {
+    font-size: 9px;
+    letter-spacing: 1px;
+    display: block;
+    color: #f0c674;
+    font-weight: bold;
+  }
+  .brand-title .main {
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    font-family: 'Arial Black', Impact, sans-serif;
+  }
+
+  .sys-buttons {
+    display: flex;
+    gap: 8px;
+  }
+  .sys-btn-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .sys-btn {
+    width: 44px;
+    height: 22px;
+    border-radius: 11px;
+    background: linear-gradient(180deg, #e8e4dc, #b8b2a6);
+    border: 2px solid #555;
+    box-shadow: 0 2px 3px rgba(0,0,0,0.4);
+    cursor: pointer;
+    position: relative;
+  }
+  .sys-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 0 1px rgba(0,0,0,0.4);
+  }
+  .sys-btn.active {
+    background: linear-gradient(180deg, #ffdf73, #d4a017);
+  }
+  .sys-label {
+    font-size: 9px;
+    font-weight: bold;
+    color: #3a3226;
+    letter-spacing: 0.5px;
+  }
+
+  /* メタルプレート枠 */
+  .bezel {
+    background: linear-gradient(135deg, #8b2323, #5c1313);
+    border: 3px solid #2b2620;
+    border-radius: 14px;
+    padding: 8px;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .inner-frame {
+    background: #c9c3b5;
+    border: 2px solid #2b2620;
+    border-radius: 8px;
+    padding: 5px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* 液晶画面 */
+  .lcd-screen {
+    background-color: #9ba68c;
+    background-image: radial-gradient(circle at 50% 45%, #a7b397 0%, #8d997e 100%);
+    border: 3px solid #4a5241;
+    border-radius: 4px;
+    box-shadow: inset 2px 3px 8px rgba(0,0,0,0.35);
+    flex: 1;
+    width: 100%;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  svg#lcd-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* LCDセグメントのON/OFF表現 */
+  .seg {
+    opacity: 0.085;
+    transition: opacity 0.03s linear;
+  }
+  .seg.on {
+    opacity: 0.92;
+  }
+  .bg-art {
+    opacity: 0.85;
+  }
+
+  /* 下部操作パネル */
+  .controls {
+    padding-top: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .big-btn {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #e03535, #9c1414);
+    border: 4px solid #3a1010;
+    box-shadow: 0 7px 0 #4d0a0a, 0 10px 15px rgba(0,0,0,0.45), inset 0 3px 6px rgba(255,255,255,0.4);
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+  }
+  .big-btn:active, .big-btn.pressed {
+    transform: translateY(5px);
+    box-shadow: 0 2px 0 #4d0a0a, 0 4px 6px rgba(0,0,0,0.45), inset 0 2px 4px rgba(255,255,255,0.3);
+  }
+  .big-btn svg {
+    width: 38px;
+    height: 38px;
+    fill: rgba(255,255,255,0.85);
+    pointer-events: none;
+  }
+  .btn-label {
+    font-size: 13px;
+    font-weight: 900;
+    color: #3a3226;
+    letter-spacing: 1px;
+  }
+
+  .center-info {
+    text-align: center;
+    color: #4a4031;
+    font-size: 10px;
+    font-weight: bold;
+    line-height: 1.4;
+  }
+  .speaker-grille {
+    display: grid;
+    grid-template-columns: repeat(4, 5px);
+    gap: 5px;
+    justify-content: center;
+    margin-bottom: 6px;
+  }
+  .speaker-dot {
+    width: 5px;
+    height: 5px;
+    background: #3a3226;
+    border-radius: 50%;
+    box-shadow: inset 0 1px 1px rgba(0,0,0,0.8);
+  }
+</style>
+</head>
+<body>
+
+<div class="console">
+  <!-- 上部バー -->
+  <div class="top-bar">
+    <div class="brand-title">
+      <span class="sub">LCD RETRO SERIES</span>
+      <span class="main">OIL PANIC</span>
+    </div>
+    <div class="sys-buttons">
+      <div class="sys-btn-wrap">
+        <button id="btn-game-a" class="sys-btn active" aria-label="GAME A"></button>
+        <span class="sys-label">GAME A</span>
+      </div>
+      <div class="sys-btn-wrap">
+        <button id="btn-game-b" class="sys-btn" aria-label="GAME B"></button>
+        <span class="sys-label">GAME B</span>
+      </div>
+      <div class="sys-btn-wrap">
+        <button id="btn-sound" class="sys-btn active" aria-label="SOUND"></button>
+        <span class="sys-label">SOUND</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 液晶ベゼル -->
+  <div class="bezel">
+    <div class="inner-frame">
+      <div class="lcd-screen">
+        <svg id="lcd-svg" viewBox="0 0 360 440" preserveAspectRatio="xMidYMid meet">
+          <!-- 固定背景アート（建物・パイプ・床・ベランダ） -->
+          <g class="bg-art" stroke="#1b2116" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <!-- 外枠の建物構造 -->
+            <path d="M 55,62 L 305,62" stroke-width="4"/>
+            <path d="M 65,62 L 65,245" stroke-width="3"/>
+            <path d="M 295,62 L 295,245" stroke-width="3"/>
+            
+            <!-- 左右ベランダ手すり -->
+            <path d="M 18,220 L 65,220 M 18,220 L 18,245 L 65,245" stroke-width="2.5"/>
+            <path d="M 30,220 L 30,245 M 42,220 L 42,245 M 54,220 L 54,245" stroke-width="1.5"/>
+            <path d="M 295,220 L 342,220 M 342,220 L 342,245 L 295,245" stroke-width="2.5"/>
+            <path d="M 306,220 L 306,245 M 318,220 L 318,245 M 330,220 L 330,245" stroke-width="1.5"/>
+
+            <!-- 上階フロア -->
+            <path d="M 55,245 L 305,245" stroke-width="4"/>
+            
+            <!-- 下階（地上・ガソリンスタンド） -->
+            <path d="M 10,415 L 350,415" stroke-width="4"/>
+            <!-- 1階中央の柱・給油機風オブジェ -->
+            <rect x="148" y="335" width="64" height="80" stroke-width="2"/>
+            <text x="180" y="365" font-size="11" font-weight="bold" fill="#1b2116" stroke="none" text-anchor="middle">OIL</text>
+            <text x="180" y="380" font-size="11" font-weight="bold" fill="#1b2116" stroke="none" text-anchor="middle">STATION</text>
+
+            <!-- 3本の天井パイプ -->
+            <!-- 左パイプ (X=115) -->
+            <path d="M 107,62 L 107,92 L 123,92 L 123,62" stroke-width="2.5"/>
+            <path d="M 104,92 L 126,92" stroke-width="3"/>
+            <!-- 中央パイプ (X=180) -->
+            <path d="M 172,62 L 172,92 L 188,92 L 188,62" stroke-width="2.5"/>
+            <path d="M 169,92 L 191,92" stroke-width="3"/>
+            <!-- 右パイプ (X=245) -->
+            <path d="M 237,62 L 237,92 L 253,92 L 253,62" stroke-width="2.5"/>
+            <path d="M 234,92 L 256,92" stroke-width="3"/>
+          </g>
+
+          <!-- UI表示：モード・スコア・ミス -->
+          <g fill="#1b2116" font-weight="bold">
+            <text id="seg-mode-a" class="seg" x="18" y="24" font-size="13">GAME A</text>
+            <text id="seg-mode-b" class="seg" x="18" y="40" font-size="13">GAME B</text>
+            <text id="seg-sound-icon" class="seg" x="85" y="25" font-size="14">♪</text>
+
+            <!-- MISS表示 -->
+            <text x="135" y="22" font-size="11" opacity="0.85">MISS</text>
+            <g id="seg-miss-1" class="seg" transform="translate(135, 28)">
+              <circle cx="8" cy="6" r="4" fill="#1b2116"/>
+              <path d="M 2,18 L 8,11 L 14,18 M 8,11 L 8,21" stroke="#1b2116" stroke-width="2" fill="none"/>
+            </g>
+            <g id="seg-miss-2" class="seg" transform="translate(155, 28)">
+              <circle cx="8" cy="6" r="4" fill="#1b2116"/>
+              <path d="M 2,18 L 8,11 L 14,18 M 8,11 L 8,21" stroke="#1b2116" stroke-width="2" fill="none"/>
+            </g>
+            <g id="seg-miss-3" class="seg" transform="translate(175, 28)">
+              <circle cx="8" cy="6" r="4" fill="#1b2116"/>
+              <path d="M 2,18 L 8,11 L 14,18 M 8,11 L 8,21" stroke="#1b2116" stroke-width="2" fill="none"/>
+            </g>
+
+            <!-- 7セグメントスコア (4桁) -->
+            <g id="score-digits" transform="translate(232, 12)"></g>
+          </g>
+
+          <!-- 落下するオイル滴（3レーン × 4段階: 0=パイプ口, 1=上部, 2=中部, 3=バケツ直前/床落ち） -->
+          <g id="oil-drops" fill="#1b2116"></g>
+
+          <!-- プレイヤー（5ポジション: 0=左ベランダ, 1=左パイプ, 2=中央パイプ, 3=右パイプ, 4=右ベランダ） -->
+          <g id="player-positions"></g>
+
+          <!-- 下階：相棒とドラム缶（左待機0, 左キャッチ1, 中央移動2, 右キャッチ3, 右待機4） -->
+          <g id="helper-positions"></g>
+
+          <!-- ミス演出エフェクト（床のオイルこぼれ＆炎 / 相棒への直撃） -->
+          <g id="miss-effects" fill="#1b2116">
+            <!-- 上階床こぼれ（左・中・右） -->
+            <g id="seg-spill-1" class="seg" transform="translate(115, 236)">
+              <ellipse cx="0" cy="5" rx="16" ry="4"/>
+              <path d="M -8,3 Q -12,-10 -3,-16 Q 0,-8 4,-18 Q 12,-8 8,3 Z"/>
+            </g>
+            <g id="seg-spill-2" class="seg" transform="translate(180, 236)">
+              <ellipse cx="0" cy="5" rx="16" ry="4"/>
+              <path d="M -8,3 Q -12,-10 -3,-16 Q 0,-8 4,-18 Q 12,-8 8,3 Z"/>
+            </g>
+            <g id="seg-spill-3" class="seg" transform="translate(245, 236)">
+              <ellipse cx="0" cy="5" rx="16" ry="4"/>
+              <path d="M -8,3 Q -12,-10 -3,-16 Q 0,-8 4,-18 Q 12,-8 8,3 Z"/>
+            </g>
+
+            <!-- 1階へのオイル直撃ミス（左・右） -->
+            <g id="seg-drop-miss-left" class="seg" transform="translate(42, 330)">
+              <path d="M -6,-40 L 6,-40 L 10,30 L -10,30 Z"/>
+              <ellipse cx="0" cy="34" rx="22" ry="6"/>
+            </g>
+            <g id="seg-drop-miss-right" class="seg" transform="translate(318, 330)">
+              <path d="M -6,-40 L 6,-40 L 10,30 L -10,30 Z"/>
+              <ellipse cx="0" cy="34" rx="22" ry="6"/>
+            </g>
+          </g>
+
+          <!-- ゲームオーバー / タイトル待機表示 -->
+          <g id="seg-gameover" class="seg" transform="translate(180, 145)">
+            <rect x="-78" y="-22" width="156" height="44" rx="4" fill="#9ba68c" stroke="#1b2116" stroke-width="2.5"/>
+            <text x="0" y="6" font-size="20" font-weight="900" fill="#1b2116" text-anchor="middle" letter-spacing="2">GAME OVER</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- 操作ボタン -->
+  <div class="controls">
+    <div class="control-group">
+      <button id="btn-left" class="big-btn" aria-label="LEFT">
+        <svg viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg>
+      </button>
+      <span class="btn-label">LEFT</span>
+    </div>
+
+    <div class="center-info">
+      <div class="speaker-grille">
+        <div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div>
+        <div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div>
+      </div>
+      <div>MAX 3 DROPS</div>
+      <div>DUMP AT SIDE</div>
+    </div>
+
+    <div class="control-group">
+      <button id="btn-right" class="big-btn" aria-label="RIGHT">
+        <svg viewBox="0 0 24 24"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg>
+      </button>
+      <span class="btn-label">RIGHT</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  // --- Web Audio API レトロ電子音 ---
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playBeep(freq, duration, type = 'square', delay = 0) {
+    if (!soundEnabled) return;
+    initAudio();
+    if (!audioCtx) return;
+
+    const now = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  const SFX = {
+    move: () => playBeep(520, 0.035),
+    tick: () => playBeep(240, 0.025),
+    catch: () => {
+      playBeep(880, 0.05);
+      playBeep(1174, 0.07, 'square', 0.05);
+    },
+    dump: (count) => {
+      for (let i = 0; i < count; i++) {
+        playBeep(660 + i * 220, 0.06, 'square', i * 0.065);
+      }
+    },
+    miss: () => {
+      playBeep(220, 0.18, 'sawtooth', 0);
+      playBeep(155, 0.25, 'sawtooth', 0.18);
+      playBeep(110, 0.35, 'sawtooth', 0.43);
+    },
+    bonus: () => {
+      const notes = [523, 659, 784, 1046, 784, 1046];
+      notes.forEach((n, i) => playBeep(n, 0.08, 'square', i * 0.09));
+    },
+    gameOver: () => {
+      const notes = [440, 415, 392, 370, 349, 330];
+      notes.forEach((n, i) => playBeep(n, 0.12, 'square', i * 0.13));
+    }
+  };
+
+  // --- SVGセグメントの動的生成 ---
+  function createEl(tag, attrs = {}) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, v);
+    }
+    return el;
+  }
+
+  // 1. 7セグメント数字 (4桁)
+  const scoreContainer = document.getElementById('score-digits');
+  // a:上, b:右上, c:右下, d:下, e:左下, f:左上, g:中央
+  const segPaths = {
+    a: "M 3,0 L 15,0 L 13,3 L 5,3 Z",
+    b: "M 16,1 L 18,3 L 18,13 L 15,15 L 14,12 L 14,3 Z",
+    c: "M 15,17 L 18,19 L 18,29 L 16,31 L 14,29 L 14,20 Z",
+    d: "M 5,29 L 13,29 L 15,32 L 3,32 Z",
+    e: "M 2,17 L 4,20 L 4,29 L 2,31 L 0,29 L 0,19 Z",
+    f: "M 2,1 L 4,3 L 4,12 L 2,15 L 0,13 L 0,3 Z",
+    g: "M 4,14.5 L 14,14.5 L 15.5,16 L 14,17.5 L 4,17.5 L 2.5,16 Z"
+  };
+  const digitMap = {
+    0: ['a','b','c','d','e','f'],
+    1: ['b','c'],
+    2: ['a','b','g','e','d'],
+    3: ['a','b','g','c','d'],
+    4: ['f','g','b','c'],
+    5: ['a','f','g','c','d'],
+    6: ['a','f','g','e','c','d'],
+    7: ['a','b','c'],
+    8: ['a','b','c','d','e','f','g'],
+    9: ['a','b','c','d','f','g']
+  };
+
+  const digitElements = [];
+  for (let d = 0; d < 4; d++) {
+    const g = createEl('g', { transform: `translate(${d * 24}, 0)` });
+    const segs = {};
+    for (const [key, pathD] of Object.entries(segPaths)) {
+      const p = createEl('path', { d: pathD, class: 'seg' });
+      g.appendChild(p);
+      segs[key] = p;
+    }
+    scoreContainer.appendChild(g);
+    digitElements.push(segs);
+  }
+
+  function renderScore(val) {
+    const str = String(Math.min(9999, val)).padStart(4, ' ');
+    for (let i = 0; i < 4; i++) {
+      const ch = str[i];
+      const active = ch === ' ' ? [] : digitMap[Number(ch)];
+      for (const key of Object.keys(segPaths)) {
+        digitElements[i][key].classList.toggle('on', active.includes(key));
+      }
+    }
+  }
+
+  // 2. オイル滴セグメント (3レーン × 4ステップ)
+  const dropsContainer = document.getElementById('oil-drops');
+  const laneX = [115, 180, 245];
+  const dropY = [104, 134, 164, 194];
+  const dropEls = [[], [], []];
+
+  for (let l = 0; l < 3; l++) {
+    for (let s = 0; s < 4; s++) {
+      const x = laneX[l];
+      const y = dropY[s];
+      const d = createEl('path', {
+        id: `drop-${l}-${s}`,
+        class: 'seg',
+        d: `M ${x},${y - 8} Q ${x + 7},${y + 2} ${x},${y + 8} Q ${x - 7},${y + 2} ${x},${y - 8} Z`
+      });
+      dropsContainer.appendChild(d);
+      dropEls[l].push(d);
+    }
+  }
+
+  // 3. プレイヤー（上階：5ポジション）
+  // Pos 0: 左ベランダ(42), Pos 1: 左パイプ(115), Pos 2: 中央パイプ(180), Pos 3: 右パイプ(245), Pos 4: 右ベランダ(318)
+  const playerContainer = document.getElementById('player-positions');
+  const playerX = [42, 115, 180, 245, 318];
+  const playerEls = [];
+
+  for (let p = 0; p < 5; p++) {
+    const x = playerX[p];
+    const g = createEl('g', { id: `player-${p}`, class: 'seg' });
+    const isLeftBalcony = (p === 0);
+    const isRightBalcony = (p === 4);
+
+    // 頭（帽子付き作業員シルエット）
+    g.appendChild(createEl('circle', { cx: x, cy: 196, r: 7, fill: '#1b2116' }));
+    g.appendChild(createEl('path', {
+      d: isLeftBalcony ? `M ${x - 10},193 L ${x + 6},193` : `M ${x - 6},193 L ${x + 10},193`,
+      stroke: '#1b2116', 'stroke-width': 3
+    }));
+
+    // 胴体と足
+    g.appendChild(createEl('path', {
+      d: `M ${x - 6},205 L ${x + 6},205 L ${x + 8},226 L ${x - 8},226 Z`,
+      fill: '#1b2116'
+    }));
+    g.appendChild(createEl('path', {
+      d: `M ${x - 5},226 L ${x - 7},243 M ${x + 5},226 L ${x + 7},243`,
+      stroke: '#1b2116', 'stroke-width': 4, 'stroke-linecap': 'round'
+    }));
+
+    // 腕とバケツ
+    let bx = x;
+    let by = 204;
+    if (isLeftBalcony) {
+      bx = x - 16;
+      by = 212;
+      // 腕を左に伸ばす
+      g.appendChild(createEl('path', { d: `M ${x - 4},208 L ${bx + 4},210`, stroke: '#1b2116', 'stroke-width': 3.5 }));
+    } else if (isRightBalcony) {
+      bx = x + 16;
+      by = 212;
+      // 腕を右に伸ばす
+      g.appendChild(createEl('path', { d: `M ${x + 4},208 L ${bx - 4},210`, stroke: '#1b2116', 'stroke-width': 3.5 }));
+    } else {
+      // 頭上にバケツを掲げる
+      by = 178;
+      g.appendChild(createEl('path', {
+        d: `M ${x - 6},206 L ${x - 10},188 M ${x + 6},206 L ${x + 10},188`,
+        stroke: '#1b2116', 'stroke-width': 3, 'stroke-linecap': 'round'
+      }));
+    }
+
+    // バケツ本体（傾き表現付き）
+    const bucketGroup = createEl('g', {
+      transform: isLeftBalcony ? `translate(${bx},${by}) rotate(-45)` :
+                 isRightBalcony ? `translate(${bx},${by}) rotate(45)` :
+                 `translate(${bx},${by})`
+    });
+    bucketGroup.appendChild(createEl('path', {
+      d: "M -11,-7 L 11,-7 L 8,9 L -8,9 Z",
+      fill: 'none', stroke: '#1b2116', 'stroke-width': 2.5
+    }));
+
+    // バケツ内のオイル量表示（1段目・2段目・3段目）
+    const fill1 = createEl('rect', { x: -7, y: 4, width: 14, height: 4, fill: '#1b2116', class: 'seg bucket-fill-1' });
+    const fill2 = createEl('rect', { x: -8, y: -1, width: 16, height: 4, fill: '#1b2116', class: 'seg bucket-fill-2' });
+    const fill3 = createEl('rect', { x: -9, y: -6, width: 18, height: 4, fill: '#1b2116', class: 'seg bucket-fill-3' });
+    bucketGroup.appendChild(fill1);
+    bucketGroup.appendChild(fill2);
+    bucketGroup.appendChild(fill3);
+
+    g.appendChild(bucketGroup);
+
+    // ベランダから注ぐオイルの流れセグメント
+    let pourStream = null;
+    if (isLeftBalcony) {
+      pourStream = createEl('path', {
+        d: `M ${bx - 6},${by + 8} Q ${bx - 12},265 42,350`,
+        stroke: '#1b2116', 'stroke-width': 5, 'stroke-dasharray': '8,4', fill: 'none', class: 'seg pour-stream'
+      });
+      g.appendChild(pourStream);
+    } else if (isRightBalcony) {
+      pourStream = createEl('path', {
+        d: `M ${bx + 6},${by + 8} Q ${bx + 12},265 318,350`,
+        stroke: '#1b2116', 'stroke-width': 5, 'stroke-dasharray': '8,4', fill: 'none', class: 'seg pour-stream'
+      });
+      g.appendChild(pourStream);
+    }
+
+    playerContainer.appendChild(g);
+    playerEls.push({ root: g, fill1, fill2, fill3, pourStream });
+  }
+
+  // 4. 下階：相棒とドラム缶（5ポジション: 0=左端, 1=左受け位置(42), 2=中央(180), 3=右受け位置(318), 4=右端）
+  const helperContainer = document.getElementById('helper-positions');
+  const helperX = [25, 48, 180, 312, 335];
+  const helperEls = [];
+
+  for (let h = 0; h < 5; h++) {
+    const x = helperX[h];
+    const g = createEl('g', { id: `helper-${h}`, class: 'seg' });
+    const facingLeft = (h <= 2);
+
+    // ドラム缶（キャッチ位置側）
+    const drumX = facingLeft ? x - 10 : x + 10;
+    const personX = facingLeft ? x + 12 : x - 12;
+
+    // ドラム缶シルエット
+    g.appendChild(createEl('rect', {
+      x: drumX - 11, y: 368, width: 22, height: 44, rx: 2,
+      fill: '#1b2116'
+    }));
+    // ドラム缶のリブ（白い線）
+    g.appendChild(createEl('path', {
+      d: `M ${drumX - 11},381 L ${drumX + 11},381 M ${drumX - 11},398 L ${drumX + 11},398`,
+      stroke: '#9ba68c', 'stroke-width': 2
+    }));
+
+    // 相棒のシルエット
+    g.appendChild(createEl('circle', { cx: personX, cy: 365, r: 6.5, fill: '#1b2116' }));
+    g.appendChild(createEl('path', {
+      d: `M ${personX - 5},374 L ${personX + 5},374 L ${personX + 7},395 L ${personX - 7},395 Z`,
+      fill: '#1b2116'
+    }));
+    g.appendChild(createEl('path', {
+      d: `M ${personX - 4},395 L ${personX - 6},412 M ${personX + 4},395 L ${personX + 6},412`,
+      stroke: '#1b2116', 'stroke-width': 3.5, 'stroke-linecap': 'round'
+    }));
+    // ドラム缶を押す腕
+    g.appendChild(createEl('path', {
+      d: `M ${personX},380 L ${drumX},382`,
+      stroke: '#1b2116', 'stroke-width': 3.5, 'stroke-linecap': 'round'
+    }));
+
+    helperContainer.appendChild(g);
+    helperEls.push(g);
+  }
+
+  // --- ゲーム状態管理 ---
+  const state = {
+    mode: 'A',          // 'A' or 'B'
+    status: 'READY',    // 'READY', 'PLAYING', 'ANIMATING_MISS', 'GAME_OVER'
+    score: 0,
+    misses: 0,
+    playerPos: 2,       // 0..4 (初期は中央)
+    bucketCount: 0,     // 0..3
+    pouring: false,     // ベランダで注ぎ中演出
+    drops: [],          // { lane: 0..2, step: 0..3 }
+    helperPos: 1,       // 0..4 (1が左受け位置、3が右受け位置)
+    helperDir: 1,       // 1 or -1
+    tickCount: 0,
+    tickInterval: 620,
+    bonusAwarded: false,
+    missVisual: null    // { type: 'spill'|'drop', index: 0..2 }
+  };
+
+  let gameTimer = null;
+
+  function updateDisplay() {
+    // モード・サウンド表示
+    document.getElementById('seg-mode-a').classList.toggle('on', state.mode === 'A');
+    document.getElementById('seg-mode-b').classList.toggle('on', state.mode === 'B');
+    document.getElementById('seg-sound-icon').classList.toggle('on', soundEnabled);
+
+    // スコア
+    renderScore(state.score);
+
+    // ミスアイコン
+    document.getElementById('seg-miss-1').classList.toggle('on', state.misses >= 1);
+    document.getElementById('seg-miss-2').classList.toggle('on', state.misses >= 2);
+    document.getElementById('seg-miss-3').classList.toggle('on', state.misses >= 3);
+
+    // オイル滴
+    for (let l = 0; l < 3; l++) {
+      for (let s = 0; s < 4; s++) {
+        dropEls[l][s].classList.remove('on');
+      }
+    }
+    state.drops.forEach(d => {
+      if (d.step >= 0 && d.step <= 3) {
+        dropEls[d.lane][d.step].classList.add('on');
+      }
+    });
+
+    // プレイヤー位置とバケツ中身
+    playerEls.forEach((pObj, idx) => {
+      const active = (idx === state.playerPos);
+      pObj.root.classList.toggle('on', active);
+      pObj.fill1.classList.toggle('on', active && state.bucketCount >= 1);
+      pObj.fill2.classList.toggle('on', active && state.bucketCount >= 2);
+      pObj.fill3.classList.toggle('on', active && state.bucketCount >= 3);
+      if (pObj.pourStream) {
+        pObj.pourStream.classList.toggle('on', active && state.pouring);
+      }
+    });
+
+    // 相棒の位置
+    helperEls.forEach((hEl, idx) => {
+      hEl.classList.toggle('on', idx === state.helperPos);
+    });
+
+    // ミスエフェクト
+    document.getElementById('seg-spill-1').classList.toggle('on', state.missVisual?.type === 'spill' && state.missVisual.index === 0);
+    document.getElementById('seg-spill-2').classList.toggle('on', state.missVisual?.type === 'spill' && state.missVisual.index === 1);
+    document.getElementById('seg-spill-3').classList.toggle('on', state.missVisual?.type === 'spill' && state.missVisual.index === 2);
+    document.getElementById('seg-drop-miss-left').classList.toggle('on', state.missVisual?.type === 'drop' && state.missVisual.index === 0);
+    document.getElementById('seg-drop-miss-right').classList.toggle('on', state.missVisual?.type === 'drop' && state.missVisual.index === 1);
+
+    // GAME OVER表示
+    document.getElementById('seg-gameover').classList.toggle('on', state.status === 'GAME_OVER');
+  }
+
+  function addScore(pts) {
+    state.score += pts;
+    // 300点ボーナス（ミス全回復）
+    if (state.score >= 300 && !state.bonusAwarded) {
+      state.bonusAwarded = true;
+      state.misses = 0;
+      SFX.bonus();
+    }
+    // スコアに応じて徐々にスピードアップ
+    const baseSpeed = state.mode === 'A' ? 620 : 470;
+    const reduction = Math.min(280, Math.floor(state.score / 15) * 14);
+    state.tickInterval = Math.max(220, baseSpeed - reduction);
+  }
+
+  function triggerMiss(type, index) {
+    state.misses += 1;
+    state.status = 'ANIMATING_MISS';
+    state.missVisual = { type, index };
+    state.drops = [];
+    state.bucketCount = 0;
+    state.pouring = false;
+    SFX.miss();
+    updateDisplay();
+
+    clearTimeout(gameTimer);
+    setTimeout(() => {
+      state.missVisual = null;
+      if (state.misses >= 3) {
+        state.status = 'GAME_OVER';
+        SFX.gameOver();
+        updateDisplay();
+      } else {
+        state.status = 'PLAYING';
+        state.playerPos = 2;
+        updateDisplay();
+        scheduleNextTick();
+      }
+    }, 1400);
+  }
+
+  // ベランダでのオイル廃棄処理
+  function checkDump() {
+    if (state.bucketCount === 0) return;
+    if (state.playerPos !== 0 && state.playerPos !== 4) return;
+
+    const isLeft = (state.playerPos === 0);
+    // 左ベランダ(0)なら相棒が1にいる時、右ベランダ(4)なら相棒が3にいる時がセーフ
+    const helperCatching = isLeft ? (state.helperPos === 1) : (state.helperPos === 3);
+
+    if (helperCatching) {
+      const dumped = state.bucketCount;
+      // 3杯満タンで捨てると5点ボーナス、1〜2杯なら杯数×1点
+      const pts = dumped === 3 ? 5 : dumped;
+      addScore(pts);
+      SFX.dump(dumped);
+      state.pouring = true;
+      state.bucketCount = 0;
+      updateDisplay();
+      setTimeout(() => {
+        state.pouring = false;
+        updateDisplay();
+      }, 250);
+    } else {
+      // 下に相棒がいないのに捨ててしまった！
+      triggerMiss('drop', isLeft ? 0 : 1);
+    }
+  }
+
+  function spawnDrop() {
+    const maxConcurrent = state.mode === 'A'
+      ? (state.score < 30 ? 2 : 3)
+      : (state.score < 20 ? 3 : 4);
+
+    if (state.drops.length >= maxConcurrent) return;
+
+    // 同じレーンの最上段に既に滴がある場合は避ける
+    const availableLanes = [0, 1, 2].filter(l => !state.drops.some(d => d.lane === l && d.step <= 1));
+    if (availableLanes.length === 0) return;
+
+    // プレイヤーがすぐ移動できないほど理不尽な配置を少し緩和
+    const lane = availableLanes[Math.floor(Math.random() * availableLanes.length)];
+    state.drops.push({ lane, step: 0 });
+  }
+
+  function stepGame() {
+    if (state.status !== 'PLAYING') return;
+
+    state.tickCount++;
+    SFX.tick();
+
+    // 1. 相棒の移動（2ティックに1回移動し、左右のキャッチ位置で少し留まるリズム）
+    if (state.tickCount % 2 === 0) {
+      state.helperPos += state.helperDir;
+      if (state.helperPos >= 4) {
+        state.helperPos = 4;
+        state.helperDir = -1;
+      } else if (state.helperPos <= 0) {
+        state.helperPos = 0;
+        state.helperDir = 1;
+      }
+      // 移動先にバケツを傾けているプレイヤーがいたら自動廃棄判定
+      if (state.bucketCount > 0 && (state.playerPos === 0 || state.playerPos === 4)) {
+        checkDump();
+        if (state.status !== 'PLAYING') return;
+      }
+    }
+
+    // 2. 既存のオイル滴を1段階下げる
+    const remainingDrops = [];
+    for (const d of state.drops) {
+      d.step += 1;
+      if (d.step === 3) {
+        // プレイヤーのバケツ位置（lane 0->pos 1, lane 1->pos 2, lane 2->pos 3）と一致するか
+        const targetPos = d.lane + 1;
+        if (state.playerPos === targetPos) {
+          if (state.bucketCount < 3) {
+            state.bucketCount += 1;
+            addScore(1);
+            SFX.catch();
+          } else {
+            // バケツ満タン（3滴）なのに4滴目を受けて溢れた！
+            triggerMiss('spill', d.lane);
+            return;
+          }
+        } else {
+          // 受け止められず床に落ちた！
+          triggerMiss('spill', d.lane);
+          return;
+        }
+      } else {
+        remainingDrops.push(d);
+      }
+    }
+    state.drops = remainingDrops;
+
+    // 3. 新しいオイル滴の発生
+    const spawnRate = state.mode === 'A' ? 0.58 : 0.72;
+    if (state.drops.length === 0 || Math.random() < spawnRate) {
+      spawnDrop();
+    }
+
+    updateDisplay();
+    scheduleNextTick();
+  }
+
+  function scheduleNextTick() {
+    clearTimeout(gameTimer);
+    if (state.status === 'PLAYING') {
+      gameTimer = setTimeout(stepGame, state.tickInterval);
+    }
+  }
+
+  function startGame(mode) {
+    initAudio();
+    clearTimeout(gameTimer);
+    state.mode = mode;
+    state.status = 'PLAYING';
+    state.score = 0;
+    state.misses = 0;
+    state.playerPos = 2;
+    state.bucketCount = 0;
+    state.pouring = false;
+    state.drops = [];
+    state.helperPos = 1;
+    state.helperDir = 1;
+    state.tickCount = 0;
+    state.tickInterval = mode === 'A' ? 620 : 470;
+    state.bonusAwarded = false;
+    state.missVisual = null;
+
+    spawnDrop();
+    updateDisplay();
+    scheduleNextTick();
+  }
+
+  function movePlayer(dir) {
+    initAudio();
+    if (state.status === 'READY' || state.status === 'GAME_OVER') {
+      startGame(state.mode);
+      return;
+    }
+    if (state.status !== 'PLAYING') return;
+
+    const nextPos = state.playerPos + dir;
+    if (nextPos >= 0 && nextPos <= 4) {
+      state.playerPos = nextPos;
+      SFX.move();
+      updateDisplay();
+      // ベランダに出た瞬間にバケツに油があれば捨てる
+      if (state.playerPos === 0 || state.playerPos === 4) {
+        checkDump();
+      }
+    }
+  }
+
+  // --- イベントリスナー設定 ---
+  function bindButton(el, handler) {
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      el.classList.add('pressed');
+      handler();
+    });
+    const release = () => el.classList.remove('pressed');
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointerleave', release);
+    el.addEventListener('pointercancel', release);
+  }
+
+  bindButton(document.getElementById('btn-left'), () => movePlayer(-1));
+  bindButton(document.getElementById('btn-right'), () => movePlayer(1));
+
+  document.getElementById('btn-game-a').addEventListener('click', () => startGame('A'));
+  document.getElementById('btn-game-b').addEventListener('click', () => startGame('B'));
+  document.getElementById('btn-sound').addEventListener('click', (e) => {
+    soundEnabled = !soundEnabled;
+    e.currentTarget.classList.toggle('active', soundEnabled);
+    if (soundEnabled) {
+      initAudio();
+      SFX.move();
+    }
+    updateDisplay();
+  });
+
+  // PCキーボード操作にも対応
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      e.preventDefault();
+      movePlayer(-1);
+    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+      e.preventDefault();
+      movePlayer(1);
+    }
+  });
+
+  // 初期画面描画（デモ状態）
+  state.drops = [{ lane: 0, step: 1 }, { lane: 2, step: 0 }];
+  updateDisplay();
+})();
+</script>
+</body>
+</html>
