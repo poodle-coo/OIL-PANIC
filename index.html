@@ -300,10 +300,10 @@
             <text id="seg-mode-b" class="seg" x="18" y="40" font-size="13">GAME B</text>
             <text id="seg-sound-icon" class="seg" x="85" y="25" font-size="14">♪</text>
 
-            <!-- 減点インジケーター (-2 PTS / -5 PTS) -->
+            <!-- 減点インジケーター (-2 PTS) -->
             <g id="seg-penalty" class="seg" transform="translate(135, 16)">
               <rect x="0" y="0" width="76" height="24" rx="3" fill="none" stroke="#1b2116" stroke-width="2"/>
-              <text id="seg-penalty-text" x="38" y="17" font-size="14" text-anchor="middle">-2 PTS</text>
+              <text x="38" y="17" font-size="14" text-anchor="middle">-2 PTS</text>
             </g>
 
             <!-- 7セグメントスコア (4桁) -->
@@ -345,6 +345,12 @@
               <ellipse cx="0" cy="34" rx="22" ry="6"/>
             </g>
           </g>
+
+          <!-- ゲームオーバー表示（相棒不在でオイルをぶちまけた時） -->
+          <g id="seg-gameover" class="seg" transform="translate(180, 145)">
+            <rect x="-78" y="-22" width="156" height="44" rx="4" fill="#9ba68c" stroke="#1b2116" stroke-width="2.5"/>
+            <text x="0" y="6" font-size="20" font-weight="900" fill="#1b2116" text-anchor="middle" letter-spacing="2">GAME OVER</text>
+          </g>
         </svg>
       </div>
     </div>
@@ -365,7 +371,7 @@
         <div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div>
       </div>
       <div>SPILL = -2 PTS</div>
-      <div>DROP = -5 PTS</div>
+      <div>DROP = GAME OVER</div>
     </div>
 
     <div class="control-group">
@@ -431,10 +437,9 @@
       playBeep(220, 0.12, 'sawtooth', 0);
       playBeep(155, 0.18, 'sawtooth', 0.12);
     },
-    dropMiss: () => {
-      playBeep(200, 0.15, 'sawtooth', 0);
-      playBeep(140, 0.18, 'sawtooth', 0.15);
-      playBeep(95, 0.28, 'sawtooth', 0.33);
+    gameOver: () => {
+      const notes = [440, 415, 392, 370, 349, 330];
+      notes.forEach((n, i) => playBeep(n, 0.12, 'square', i * 0.13));
     }
   };
 
@@ -639,11 +644,10 @@
 
   // --- ゲーム状態管理 ---
   const SPILL_PENALTY = 2; // オイルこぼし時の減点数 (-2)
-  const DROP_PENALTY = 5;  // 相棒不在でぶちまけた時の減点数 (-5)
 
   const state = {
     mode: 'A',          // 'A' or 'B'
-    status: 'READY',    // 'READY', 'PLAYING', 'ANIMATING_MISS'
+    status: 'READY',    // 'READY', 'PLAYING', 'ANIMATING_SPILL', 'GAME_OVER'
     score: 0,
     playerPos: 2,       // 0..4 (初期は中央)
     bucketCount: 0,     // 0..3
@@ -653,7 +657,6 @@
     helperDir: 1,       // 1 or -1
     tickCount: 0,
     tickInterval: 680,
-    penaltyAmount: 2,   // 表示用減点数
     missVisual: null    // { type: 'spill'|'drop', index: 0..2 }
   };
 
@@ -664,9 +667,8 @@
     document.getElementById('seg-mode-b').classList.toggle('on', state.mode === 'B');
     document.getElementById('seg-sound-icon').classList.toggle('on', soundEnabled);
 
-    // 減点発生時のインジケーター表示 (-2 PTS / -5 PTS)
-    document.getElementById('seg-penalty-text').textContent = `-${state.penaltyAmount} PTS`;
-    document.getElementById('seg-penalty').classList.toggle('on', state.status === 'ANIMATING_MISS');
+    // オイルこぼし時の「-2 PTS」点滅表示
+    document.getElementById('seg-penalty').classList.toggle('on', state.status === 'ANIMATING_SPILL');
 
     // スコア
     renderScore(state.score);
@@ -706,6 +708,9 @@
     document.getElementById('seg-spill-3').classList.toggle('on', state.missVisual?.type === 'spill' && state.missVisual.index === 2);
     document.getElementById('seg-drop-miss-left').classList.toggle('on', state.missVisual?.type === 'drop' && state.missVisual.index === 0);
     document.getElementById('seg-drop-miss-right').classList.toggle('on', state.missVisual?.type === 'drop' && state.missVisual.index === 1);
+
+    // GAME OVER表示
+    document.getElementById('seg-gameover').classList.toggle('on', state.status === 'GAME_OVER');
   }
 
   function updateSpeed() {
@@ -721,9 +726,8 @@
 
   // 上階でのオイルこぼし（床落ち・バケツ溢れ）→ -2点して続行
   function triggerSpill(laneIndex) {
-    state.penaltyAmount = SPILL_PENALTY;
     addScore(-SPILL_PENALTY);
-    state.status = 'ANIMATING_MISS';
+    state.status = 'ANIMATING_SPILL';
     state.missVisual = { type: 'spill', index: laneIndex };
     state.bucketCount = 0;
     state.pouring = false;
@@ -739,24 +743,15 @@
     }, 750);
   }
 
-  // 相棒不在でベランダからオイルをぶちまけた → -5点して続行
-  function triggerDropMiss(sideIndex) {
-    state.penaltyAmount = DROP_PENALTY;
-    addScore(-DROP_PENALTY);
-    state.status = 'ANIMATING_MISS';
+  // 相棒不在でオイルをぶちまけた（相棒にかけた） → 即ゲームオーバー
+  function triggerDropGameOver(sideIndex) {
+    clearTimeout(gameTimer);
+    state.status = 'GAME_OVER';
     state.missVisual = { type: 'drop', index: sideIndex };
     state.bucketCount = 0;
     state.pouring = false;
-    SFX.dropMiss();
+    SFX.gameOver();
     updateDisplay();
-
-    clearTimeout(gameTimer);
-    setTimeout(() => {
-      state.missVisual = null;
-      state.status = 'PLAYING';
-      updateDisplay();
-      scheduleNextTick();
-    }, 850);
   }
 
   // ベランダでのオイル廃棄処理
@@ -781,8 +776,8 @@
         updateDisplay();
       }, 250);
     } else {
-      // 下にドラム缶（相棒）がいない状態でぶちまけた → -5点
-      triggerDropMiss(isLeft ? 0 : 1);
+      // 下にドラム缶（相棒）がいない状態で捨てた → ゲームオーバー
+      triggerDropGameOver(isLeft ? 0 : 1);
     }
   }
 
@@ -907,7 +902,7 @@
 
   function movePlayer(dir) {
     initAudio();
-    if (state.status === 'READY') {
+    if (state.status === 'READY' || state.status === 'GAME_OVER') {
       startGame(state.mode);
       return;
     }
