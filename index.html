@@ -294,25 +294,16 @@
             <path d="M 234,92 L 256,92" stroke-width="3"/>
           </g>
 
-          <!-- UI表示：モード・スコア・ミス -->
+          <!-- UI表示：モード・スコア・減点表示 -->
           <g fill="#1b2116" font-weight="bold">
             <text id="seg-mode-a" class="seg" x="18" y="24" font-size="13">GAME A</text>
             <text id="seg-mode-b" class="seg" x="18" y="40" font-size="13">GAME B</text>
             <text id="seg-sound-icon" class="seg" x="85" y="25" font-size="14">♪</text>
 
-            <!-- MISS表示 -->
-            <text x="135" y="22" font-size="11" opacity="0.85">MISS</text>
-            <g id="seg-miss-1" class="seg" transform="translate(135, 28)">
-              <circle cx="8" cy="6" r="4" fill="#1b2116"/>
-              <path d="M 2,18 L 8,11 L 14,18 M 8,11 L 8,21" stroke="#1b2116" stroke-width="2" fill="none"/>
-            </g>
-            <g id="seg-miss-2" class="seg" transform="translate(155, 28)">
-              <circle cx="8" cy="6" r="4" fill="#1b2116"/>
-              <path d="M 2,18 L 8,11 L 14,18 M 8,11 L 8,21" stroke="#1b2116" stroke-width="2" fill="none"/>
-            </g>
-            <g id="seg-miss-3" class="seg" transform="translate(175, 28)">
-              <circle cx="8" cy="6" r="4" fill="#1b2116"/>
-              <path d="M 2,18 L 8,11 L 14,18 M 8,11 L 8,21" stroke="#1b2116" stroke-width="2" fill="none"/>
+            <!-- 減点インジケーター (-5 PTS) -->
+            <g id="seg-penalty" class="seg" transform="translate(135, 16)">
+              <rect x="0" y="0" width="76" height="24" rx="3" fill="none" stroke="#1b2116" stroke-width="2"/>
+              <text x="38" y="17" font-size="14" text-anchor="middle">-5 PTS</text>
             </g>
 
             <!-- 7セグメントスコア (4桁) -->
@@ -354,12 +345,6 @@
               <ellipse cx="0" cy="34" rx="22" ry="6"/>
             </g>
           </g>
-
-          <!-- ゲームオーバー / タイトル待機表示 -->
-          <g id="seg-gameover" class="seg" transform="translate(180, 145)">
-            <rect x="-78" y="-22" width="156" height="44" rx="4" fill="#9ba68c" stroke="#1b2116" stroke-width="2.5"/>
-            <text x="0" y="6" font-size="20" font-weight="900" fill="#1b2116" text-anchor="middle" letter-spacing="2">GAME OVER</text>
-          </g>
         </svg>
       </div>
     </div>
@@ -380,7 +365,7 @@
         <div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div>
       </div>
       <div>MAX 3 DROPS</div>
-      <div>DUMP AT SIDE</div>
+      <div>MISS = -5 PTS</div>
     </div>
 
     <div class="control-group">
@@ -443,17 +428,8 @@
       }
     },
     miss: () => {
-      playBeep(220, 0.18, 'sawtooth', 0);
-      playBeep(155, 0.25, 'sawtooth', 0.18);
-      playBeep(110, 0.35, 'sawtooth', 0.43);
-    },
-    bonus: () => {
-      const notes = [523, 659, 784, 1046, 784, 1046];
-      notes.forEach((n, i) => playBeep(n, 0.08, 'square', i * 0.09));
-    },
-    gameOver: () => {
-      const notes = [440, 415, 392, 370, 349, 330];
-      notes.forEach((n, i) => playBeep(n, 0.12, 'square', i * 0.13));
+      playBeep(220, 0.14, 'sawtooth', 0);
+      playBeep(145, 0.22, 'sawtooth', 0.14);
     }
   };
 
@@ -468,7 +444,6 @@
 
   // 1. 7セグメント数字 (4桁)
   const scoreContainer = document.getElementById('score-digits');
-  // a:上, b:右上, c:右下, d:下, e:左下, f:左上, g:中央
   const segPaths = {
     a: "M 3,0 L 15,0 L 13,3 L 5,3 Z",
     b: "M 16,1 L 18,3 L 18,13 L 15,15 L 14,12 L 14,3 Z",
@@ -505,7 +480,7 @@
   }
 
   function renderScore(val) {
-    const str = String(Math.min(9999, val)).padStart(4, ' ');
+    const str = String(Math.min(9999, Math.max(0, val))).padStart(4, ' ');
     for (let i = 0; i < 4; i++) {
       const ch = str[i];
       const active = ch === ' ' ? [] : digitMap[Number(ch)];
@@ -536,7 +511,6 @@
   }
 
   // 3. プレイヤー（上階：5ポジション）
-  // Pos 0: 左ベランダ(42), Pos 1: 左パイプ(115), Pos 2: 中央パイプ(180), Pos 3: 右パイプ(245), Pos 4: 右ベランダ(318)
   const playerContainer = document.getElementById('player-positions');
   const playerX = [42, 115, 180, 245, 318];
   const playerEls = [];
@@ -547,14 +521,12 @@
     const isLeftBalcony = (p === 0);
     const isRightBalcony = (p === 4);
 
-    // 頭（帽子付き作業員シルエット）
     g.appendChild(createEl('circle', { cx: x, cy: 196, r: 7, fill: '#1b2116' }));
     g.appendChild(createEl('path', {
       d: isLeftBalcony ? `M ${x - 10},193 L ${x + 6},193` : `M ${x - 6},193 L ${x + 10},193`,
       stroke: '#1b2116', 'stroke-width': 3
     }));
 
-    // 胴体と足
     g.appendChild(createEl('path', {
       d: `M ${x - 6},205 L ${x + 6},205 L ${x + 8},226 L ${x - 8},226 Z`,
       fill: '#1b2116'
@@ -564,21 +536,17 @@
       stroke: '#1b2116', 'stroke-width': 4, 'stroke-linecap': 'round'
     }));
 
-    // 腕とバケツ
     let bx = x;
     let by = 204;
     if (isLeftBalcony) {
       bx = x - 16;
       by = 212;
-      // 腕を左に伸ばす
       g.appendChild(createEl('path', { d: `M ${x - 4},208 L ${bx + 4},210`, stroke: '#1b2116', 'stroke-width': 3.5 }));
     } else if (isRightBalcony) {
       bx = x + 16;
       by = 212;
-      // 腕を右に伸ばす
       g.appendChild(createEl('path', { d: `M ${x + 4},208 L ${bx - 4},210`, stroke: '#1b2116', 'stroke-width': 3.5 }));
     } else {
-      // 頭上にバケツを掲げる
       by = 178;
       g.appendChild(createEl('path', {
         d: `M ${x - 6},206 L ${x - 10},188 M ${x + 6},206 L ${x + 10},188`,
@@ -586,7 +554,6 @@
       }));
     }
 
-    // バケツ本体（傾き表現付き）
     const bucketGroup = createEl('g', {
       transform: isLeftBalcony ? `translate(${bx},${by}) rotate(-45)` :
                  isRightBalcony ? `translate(${bx},${by}) rotate(45)` :
@@ -597,7 +564,6 @@
       fill: 'none', stroke: '#1b2116', 'stroke-width': 2.5
     }));
 
-    // バケツ内のオイル量表示（1段目・2段目・3段目）
     const fill1 = createEl('rect', { x: -7, y: 4, width: 14, height: 4, fill: '#1b2116', class: 'seg bucket-fill-1' });
     const fill2 = createEl('rect', { x: -8, y: -1, width: 16, height: 4, fill: '#1b2116', class: 'seg bucket-fill-2' });
     const fill3 = createEl('rect', { x: -9, y: -6, width: 18, height: 4, fill: '#1b2116', class: 'seg bucket-fill-3' });
@@ -607,7 +573,6 @@
 
     g.appendChild(bucketGroup);
 
-    // ベランダから注ぐオイルの流れセグメント
     let pourStream = null;
     if (isLeftBalcony) {
       pourStream = createEl('path', {
@@ -627,7 +592,7 @@
     playerEls.push({ root: g, fill1, fill2, fill3, pourStream });
   }
 
-  // 4. 下階：相棒とドラム缶（5ポジション: 0=左端, 1=左受け位置(42), 2=中央(180), 3=右受け位置(318), 4=右端）
+  // 4. 下階：相棒とドラム缶
   const helperContainer = document.getElementById('helper-positions');
   const helperX = [25, 48, 180, 312, 335];
   const helperEls = [];
@@ -637,22 +602,18 @@
     const g = createEl('g', { id: `helper-${h}`, class: 'seg' });
     const facingLeft = (h <= 2);
 
-    // ドラム缶（キャッチ位置側）
     const drumX = facingLeft ? x - 10 : x + 10;
     const personX = facingLeft ? x + 12 : x - 12;
 
-    // ドラム缶シルエット
     g.appendChild(createEl('rect', {
       x: drumX - 11, y: 368, width: 22, height: 44, rx: 2,
       fill: '#1b2116'
     }));
-    // ドラム缶のリブ（白い線）
     g.appendChild(createEl('path', {
       d: `M ${drumX - 11},381 L ${drumX + 11},381 M ${drumX - 11},398 L ${drumX + 11},398`,
       stroke: '#9ba68c', 'stroke-width': 2
     }));
 
-    // 相棒のシルエット
     g.appendChild(createEl('circle', { cx: personX, cy: 365, r: 6.5, fill: '#1b2116' }));
     g.appendChild(createEl('path', {
       d: `M ${personX - 5},374 L ${personX + 5},374 L ${personX + 7},395 L ${personX - 7},395 Z`,
@@ -662,7 +623,6 @@
       d: `M ${personX - 4},395 L ${personX - 6},412 M ${personX + 4},395 L ${personX + 6},412`,
       stroke: '#1b2116', 'stroke-width': 3.5, 'stroke-linecap': 'round'
     }));
-    // ドラム缶を押す腕
     g.appendChild(createEl('path', {
       d: `M ${personX},380 L ${drumX},382`,
       stroke: '#1b2116', 'stroke-width': 3.5, 'stroke-linecap': 'round'
@@ -673,38 +633,35 @@
   }
 
   // --- ゲーム状態管理 ---
+  const MISS_PENALTY = 5; // ミス時の減点数
+
   const state = {
     mode: 'A',          // 'A' or 'B'
-    status: 'READY',    // 'READY', 'PLAYING', 'ANIMATING_MISS', 'GAME_OVER'
+    status: 'READY',    // 'READY', 'PLAYING', 'ANIMATING_MISS'
     score: 0,
-    misses: 0,
     playerPos: 2,       // 0..4 (初期は中央)
     bucketCount: 0,     // 0..3
     pouring: false,     // ベランダで注ぎ中演出
     drops: [],          // { lane: 0..2, step: 0..3 }
-    helperPos: 1,       // 0..4 (1が左受け位置、3が右受け位置)
+    helperPos: 1,       // 0..4
     helperDir: 1,       // 1 or -1
     tickCount: 0,
-    tickInterval: 620,
-    bonusAwarded: false,
+    tickInterval: 680,
     missVisual: null    // { type: 'spill'|'drop', index: 0..2 }
   };
 
   let gameTimer = null;
 
   function updateDisplay() {
-    // モード・サウンド表示
     document.getElementById('seg-mode-a').classList.toggle('on', state.mode === 'A');
     document.getElementById('seg-mode-b').classList.toggle('on', state.mode === 'B');
     document.getElementById('seg-sound-icon').classList.toggle('on', soundEnabled);
 
+    // 減点発生中の「-5 PTS」点滅表示
+    document.getElementById('seg-penalty').classList.toggle('on', state.status === 'ANIMATING_MISS');
+
     // スコア
     renderScore(state.score);
-
-    // ミスアイコン
-    document.getElementById('seg-miss-1').classList.toggle('on', state.misses >= 1);
-    document.getElementById('seg-miss-2').classList.toggle('on', state.misses >= 2);
-    document.getElementById('seg-miss-3').classList.toggle('on', state.misses >= 3);
 
     // オイル滴
     for (let l = 0; l < 3; l++) {
@@ -741,30 +698,24 @@
     document.getElementById('seg-spill-3').classList.toggle('on', state.missVisual?.type === 'spill' && state.missVisual.index === 2);
     document.getElementById('seg-drop-miss-left').classList.toggle('on', state.missVisual?.type === 'drop' && state.missVisual.index === 0);
     document.getElementById('seg-drop-miss-right').classList.toggle('on', state.missVisual?.type === 'drop' && state.missVisual.index === 1);
+  }
 
-    // GAME OVER表示
-    document.getElementById('seg-gameover').classList.toggle('on', state.status === 'GAME_OVER');
+  function updateSpeed() {
+    const baseSpeed = state.mode === 'A' ? 680 : 520;
+    const reduction = Math.min(280, Math.floor(state.score / 20) * 14);
+    state.tickInterval = Math.max(240, baseSpeed - reduction);
   }
 
   function addScore(pts) {
-    state.score += pts;
-    // 300点ボーナス（ミス全回復）
-    if (state.score >= 300 && !state.bonusAwarded) {
-      state.bonusAwarded = true;
-      state.misses = 0;
-      SFX.bonus();
-    }
-    // スコアに応じて徐々にスピードアップ
-    const baseSpeed = state.mode === 'A' ? 620 : 470;
-    const reduction = Math.min(280, Math.floor(state.score / 15) * 14);
-    state.tickInterval = Math.max(220, baseSpeed - reduction);
+    state.score = Math.max(0, state.score + pts);
+    updateSpeed();
   }
 
+  // ミス時はゲームオーバーにならず減点して続行
   function triggerMiss(type, index) {
-    state.misses += 1;
+    addScore(-MISS_PENALTY);
     state.status = 'ANIMATING_MISS';
     state.missVisual = { type, index };
-    state.drops = [];
     state.bucketCount = 0;
     state.pouring = false;
     SFX.miss();
@@ -773,17 +724,10 @@
     clearTimeout(gameTimer);
     setTimeout(() => {
       state.missVisual = null;
-      if (state.misses >= 3) {
-        state.status = 'GAME_OVER';
-        SFX.gameOver();
-        updateDisplay();
-      } else {
-        state.status = 'PLAYING';
-        state.playerPos = 2;
-        updateDisplay();
-        scheduleNextTick();
-      }
-    }, 1400);
+      state.status = 'PLAYING';
+      updateDisplay();
+      scheduleNextTick();
+    }, 850);
   }
 
   // ベランダでのオイル廃棄処理
@@ -792,7 +736,6 @@
     if (state.playerPos !== 0 && state.playerPos !== 4) return;
 
     const isLeft = (state.playerPos === 0);
-    // 左ベランダ(0)なら相棒が1にいる時、右ベランダ(4)なら相棒が3にいる時がセーフ
     const helperCatching = isLeft ? (state.helperPos === 1) : (state.helperPos === 3);
 
     if (helperCatching) {
@@ -809,23 +752,29 @@
         updateDisplay();
       }, 250);
     } else {
-      // 下に相棒がいないのに捨ててしまった！
+      // 下に相棒がいないのに捨ててしまった（減点）
       triggerMiss('drop', isLeft ? 0 : 1);
     }
   }
 
   function spawnDrop() {
-    const maxConcurrent = state.mode === 'A'
-      ? (state.score < 30 ? 2 : 3)
-      : (state.score < 20 ? 3 : 4);
+    // 最初は同時落下数を1〜2個に抑え、スコア上昇で徐々に増やす
+    let maxConcurrent;
+    if (state.mode === 'A') {
+      if (state.score < 20) maxConcurrent = 1;
+      else if (state.score < 60) maxConcurrent = 2;
+      else maxConcurrent = 3;
+    } else {
+      if (state.score < 15) maxConcurrent = 2;
+      else maxConcurrent = 3;
+    }
 
     if (state.drops.length >= maxConcurrent) return;
 
-    // 同じレーンの最上段に既に滴がある場合は避ける
-    const availableLanes = [0, 1, 2].filter(l => !state.drops.some(d => d.lane === l && d.step <= 1));
+    // 同じレーンの上部（step 0〜2）に既に滴がある場合は避けて間隔を空ける
+    const availableLanes = [0, 1, 2].filter(l => !state.drops.some(d => d.lane === l && d.step <= 2));
     if (availableLanes.length === 0) return;
 
-    // プレイヤーがすぐ移動できないほど理不尽な配置を少し緩和
     const lane = availableLanes[Math.floor(Math.random() * availableLanes.length)];
     state.drops.push({ lane, step: 0 });
   }
@@ -836,7 +785,7 @@
     state.tickCount++;
     SFX.tick();
 
-    // 1. 相棒の移動（2ティックに1回移動し、左右のキャッチ位置で少し留まるリズム）
+    // 1. 相棒の移動
     if (state.tickCount % 2 === 0) {
       state.helperPos += state.helperDir;
       if (state.helperPos >= 4) {
@@ -846,7 +795,6 @@
         state.helperPos = 0;
         state.helperDir = 1;
       }
-      // 移動先にバケツを傾けているプレイヤーがいたら自動廃棄判定
       if (state.bucketCount > 0 && (state.playerPos === 0 || state.playerPos === 4)) {
         checkDump();
         if (state.status !== 'PLAYING') return;
@@ -855,10 +803,11 @@
 
     // 2. 既存のオイル滴を1段階下げる
     const remainingDrops = [];
+    let missedLane = null;
+
     for (const d of state.drops) {
       d.step += 1;
       if (d.step === 3) {
-        // プレイヤーのバケツ位置（lane 0->pos 1, lane 1->pos 2, lane 2->pos 3）と一致するか
         const targetPos = d.lane + 1;
         if (state.playerPos === targetPos) {
           if (state.bucketCount < 3) {
@@ -866,14 +815,12 @@
             addScore(1);
             SFX.catch();
           } else {
-            // バケツ満タン（3滴）なのに4滴目を受けて溢れた！
-            triggerMiss('spill', d.lane);
-            return;
+            // バケツ満タン（3滴）なのに4滴目を受けて溢れた
+            missedLane = d.lane;
           }
         } else {
-          // 受け止められず床に落ちた！
-          triggerMiss('spill', d.lane);
-          return;
+          // 受け止められず床に落ちた
+          missedLane = d.lane;
         }
       } else {
         remainingDrops.push(d);
@@ -881,9 +828,22 @@
     }
     state.drops = remainingDrops;
 
-    // 3. 新しいオイル滴の発生
-    const spawnRate = state.mode === 'A' ? 0.58 : 0.72;
-    if (state.drops.length === 0 || Math.random() < spawnRate) {
+    if (missedLane !== null) {
+      triggerMiss('spill', missedLane);
+      return;
+    }
+
+    // 3. 新しいオイル滴の発生（最初は発生確率を低めに設定）
+    const baseSpawnRate = state.mode === 'A' ? 0.28 : 0.42;
+    const bonusRate = Math.min(0.32, Math.floor(state.score / 25) * 0.04);
+    const spawnRate = baseSpawnRate + bonusRate;
+
+    // 画面に滴が0個のときも、すぐ連続で出ないように一定確率で間を空ける
+    if (state.drops.length === 0) {
+      if (Math.random() < 0.55) {
+        spawnDrop();
+      }
+    } else if (Math.random() < spawnRate) {
       spawnDrop();
     }
 
@@ -904,7 +864,6 @@
     state.mode = mode;
     state.status = 'PLAYING';
     state.score = 0;
-    state.misses = 0;
     state.playerPos = 2;
     state.bucketCount = 0;
     state.pouring = false;
@@ -912,8 +871,7 @@
     state.helperPos = 1;
     state.helperDir = 1;
     state.tickCount = 0;
-    state.tickInterval = mode === 'A' ? 620 : 470;
-    state.bonusAwarded = false;
+    state.tickInterval = mode === 'A' ? 680 : 520;
     state.missVisual = null;
 
     spawnDrop();
@@ -923,7 +881,7 @@
 
   function movePlayer(dir) {
     initAudio();
-    if (state.status === 'READY' || state.status === 'GAME_OVER') {
+    if (state.status === 'READY') {
       startGame(state.mode);
       return;
     }
@@ -934,7 +892,6 @@
       state.playerPos = nextPos;
       SFX.move();
       updateDisplay();
-      // ベランダに出た瞬間にバケツに油があれば捨てる
       if (state.playerPos === 0 || state.playerPos === 4) {
         checkDump();
       }
@@ -980,8 +937,8 @@
     }
   });
 
-  // 初期画面描画（デモ状態）
-  state.drops = [{ lane: 0, step: 1 }, { lane: 2, step: 0 }];
+  // 初期画面描画（待機デモ状態：1滴のみ）
+  state.drops = [{ lane: 1, step: 0 }];
   updateDisplay();
 })();
 </script>
