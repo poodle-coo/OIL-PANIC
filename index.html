@@ -783,7 +783,7 @@
     updateDisplay();
   }
 
-  // ベランダでのオイル廃棄処理
+  // ベランダでのオイル廃棄処理（ここでのみ得点加算）
   function checkDump() {
     if (state.bucketCount === 0) return;
     if (state.playerPos !== 0 && state.playerPos !== 4) return;
@@ -861,7 +861,6 @@
         if (state.playerPos === targetPos) {
           if (state.bucketCount < 3) {
             state.bucketCount += 1;
-            addScore(1);
             SFX.catch();
           } else {
             // バケツ満タン（3滴）なのに4滴目を受けて溢れた → -5点 & バケツ空
