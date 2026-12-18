@@ -300,10 +300,10 @@
             <text id="seg-mode-b" class="seg" x="18" y="40" font-size="13">GAME B</text>
             <text id="seg-sound-icon" class="seg" x="85" y="25" font-size="14">♪</text>
 
-            <!-- 減点インジケーター (-2 PTS) -->
+            <!-- 減点インジケーター (-2 PTS / -5 PTS) -->
             <g id="seg-penalty" class="seg" transform="translate(135, 16)">
               <rect x="0" y="0" width="76" height="24" rx="3" fill="none" stroke="#1b2116" stroke-width="2"/>
-              <text x="38" y="17" font-size="14" text-anchor="middle">-2 PTS</text>
+              <text id="seg-penalty-text" x="38" y="17" font-size="14" text-anchor="middle">-2 PTS</text>
             </g>
 
             <!-- 7セグメントスコア (4桁) -->
@@ -370,7 +370,7 @@
         <div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div>
         <div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div><div class="speaker-dot"></div>
       </div>
-      <div>SPILL = -2 PTS</div>
+      <div>MISS = -2 / OVER = -5</div>
       <div>DROP = GAME OVER</div>
     </div>
 
@@ -436,6 +436,11 @@
     spill: () => {
       playBeep(220, 0.12, 'sawtooth', 0);
       playBeep(155, 0.18, 'sawtooth', 0.12);
+    },
+    overflow: () => {
+      playBeep(200, 0.14, 'sawtooth', 0);
+      playBeep(140, 0.16, 'sawtooth', 0.14);
+      playBeep(100, 0.24, 'sawtooth', 0.30);
     },
     gameOver: () => {
       const notes = [440, 415, 392, 370, 349, 330];
@@ -643,7 +648,8 @@
   }
 
   // --- ゲーム状態管理 ---
-  const SPILL_PENALTY = 2; // オイルこぼし時の減点数 (-2)
+  const MISS_PENALTY = 2;     // 受け逃し時の減点数 (-2)
+  const OVERFLOW_PENALTY = 5; // 4滴目溢れ時の減点数 (-5)
 
   const state = {
     mode: 'A',          // 'A' or 'B'
@@ -657,6 +663,7 @@
     helperDir: 1,       // 1 or -1
     tickCount: 0,
     tickInterval: 680,
+    penaltyAmount: 2,   // 表示用減点数
     missVisual: null    // { type: 'spill'|'drop', index: 0..2 }
   };
 
@@ -667,7 +674,8 @@
     document.getElementById('seg-mode-b').classList.toggle('on', state.mode === 'B');
     document.getElementById('seg-sound-icon').classList.toggle('on', soundEnabled);
 
-    // オイルこぼし時の「-2 PTS」点滅表示
+    // 減点表示 (-2 PTS / -5 PTS)
+    document.getElementById('seg-penalty-text').textContent = `-${state.penaltyAmount} PTS`;
     document.getElementById('seg-penalty').classList.toggle('on', state.status === 'ANIMATING_SPILL');
 
     // スコア
@@ -724,12 +732,13 @@
     updateSpeed();
   }
 
-  // 上階でのオイルこぼし（床落ち・バケツ溢れ）→ -2点して続行
-  function triggerSpill(laneIndex) {
-    addScore(-SPILL_PENALTY);
+  // 受け逃し（床落ち）→ -2点、バケツ1滴減らす
+  function triggerMissSpill(laneIndex) {
+    state.penaltyAmount = MISS_PENALTY;
+    addScore(-MISS_PENALTY);
+    state.bucketCount = Math.max(0, state.bucketCount - 1);
     state.status = 'ANIMATING_SPILL';
     state.missVisual = { type: 'spill', index: laneIndex };
-    state.bucketCount = 0;
     state.pouring = false;
     SFX.spill();
     updateDisplay();
@@ -741,6 +750,26 @@
       updateDisplay();
       scheduleNextTick();
     }, 750);
+  }
+
+  // バケツに4滴入れて溢れた → -5点、バケツ空にする
+  function triggerOverflow(laneIndex) {
+    state.penaltyAmount = OVERFLOW_PENALTY;
+    addScore(-OVERFLOW_PENALTY);
+    state.bucketCount = 0;
+    state.status = 'ANIMATING_SPILL';
+    state.missVisual = { type: 'spill', index: laneIndex };
+    state.pouring = false;
+    SFX.overflow();
+    updateDisplay();
+
+    clearTimeout(gameTimer);
+    setTimeout(() => {
+      state.missVisual = null;
+      state.status = 'PLAYING';
+      updateDisplay();
+      scheduleNextTick();
+    }, 850);
   }
 
   // 相棒不在でオイルをぶちまけた（相棒にかけた） → 即ゲームオーバー
@@ -764,7 +793,6 @@
 
     if (helperCatching) {
       const dumped = state.bucketCount;
-      // 3杯満タンで捨てると5点ボーナス、1〜2杯なら杯数×1点
       const pts = dumped === 3 ? 5 : dumped;
       addScore(pts);
       SFX.dump(dumped);
@@ -776,7 +804,6 @@
         updateDisplay();
       }, 250);
     } else {
-      // 下にドラム缶（相棒）がいない状態で捨てた → ゲームオーバー
       triggerDropGameOver(isLeft ? 0 : 1);
     }
   }
@@ -825,7 +852,7 @@
 
     // 2. 既存のオイル滴を1段階下げる
     const remainingDrops = [];
-    let spilledLane = null;
+    let missEvent = null; // { type: 'miss'|'overflow', lane }
 
     for (const d of state.drops) {
       d.step += 1;
@@ -837,12 +864,12 @@
             addScore(1);
             SFX.catch();
           } else {
-            // バケツ満タン（3滴）なのに4滴目を受けて溢れた → -2点
-            spilledLane = d.lane;
+            // バケツ満タン（3滴）なのに4滴目を受けて溢れた → -5点 & バケツ空
+            missEvent = { type: 'overflow', lane: d.lane };
           }
         } else {
-          // 受け止められず床に落ちた → -2点
-          spilledLane = d.lane;
+          // 受け止められず床に落ちた → -2点 & バケツ1滴減らす
+          missEvent = { type: 'miss', lane: d.lane };
         }
       } else {
         remainingDrops.push(d);
@@ -850,8 +877,12 @@
     }
     state.drops = remainingDrops;
 
-    if (spilledLane !== null) {
-      triggerSpill(spilledLane);
+    if (missEvent !== null) {
+      if (missEvent.type === 'overflow') {
+        triggerOverflow(missEvent.lane);
+      } else {
+        triggerMissSpill(missEvent.lane);
+      }
       return;
     }
 
